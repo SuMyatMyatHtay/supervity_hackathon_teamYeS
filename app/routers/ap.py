@@ -1,4 +1,5 @@
 import os
+import re
 # import tempfile
 from datetime import datetime
 from fastapi import APIRouter, UploadFile, File, HTTPException
@@ -31,7 +32,7 @@ class PolicyUpdateRequest(BaseModel):
     action: str
 
 class InsightRequest(BaseModel):
-    period: str = "1_week"
+    period: str = "7d"
 
 
 
@@ -353,27 +354,26 @@ async def update_policy(
 
 @router.post("/insights")
 async def generate_insight(request: InsightRequest):
-    allowed_periods = {
-        "1_day",
-        "2_days",
-        "1_week",
-        "1_month",
-    }
 
-    if request.period not in allowed_periods:
+    period = request.period.strip().lower()
+
+    if not re.fullmatch(r"\d+[dhm]", period):
         raise HTTPException(
             status_code=400,
-            detail="Invalid insight period",
+            detail=(
+                "Invalid insight period. "
+                "Use formats such as 7d, 12h or 30m."
+            ),
         )
 
     try:
         insights = await execute_insight_workflow(
-            period=request.period
+            period=period
         )
 
         return {
             "success": True,
-            "period": request.period,
+            "period": period,
             "count": len(insights),
             "insights": insights,
         }

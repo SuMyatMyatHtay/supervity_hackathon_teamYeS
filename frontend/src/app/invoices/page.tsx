@@ -35,10 +35,12 @@ export default function InvoicesPage() {
   const [activities, setActivities] = useState<ActivityItem[]>([])
   const [invoices, setInvoices] = useState<InvoiceRow[]>([])
   const [loadingInvoices, setLoadingInvoices] = useState(true)  
+  const [invoiceError, setInvoiceError] = useState('')
 
   const loadInvoices = async () => {
     try {
       setLoadingInvoices(true)
+      setInvoiceError('')
 
       const response = await fetch(
         'http://localhost:8001/api/ap/invoices'
@@ -55,6 +57,12 @@ export default function InvoicesPage() {
       setInvoices(data.invoices ?? [])
     } catch (error) {
       console.error('Failed to load invoices:', error)
+
+      setInvoiceError(
+        error instanceof Error
+          ? error.message
+          : 'Failed to load invoices'
+      )
     } finally {
       setLoadingInvoices(false)
     }

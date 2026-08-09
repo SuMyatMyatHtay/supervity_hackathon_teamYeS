@@ -386,11 +386,6 @@ async def execute_insight_workflow(
             "SUPERVITY_INSIGHTS_WORKFLOW_ID is not configured"
         )
 
-    url = (
-        f"{SUPERVITY_BASE_URL}"
-        "/api/v1/workflow-runs/execute"
-    )
-
     supabase_url = os.getenv("SUPABASE_URL")
     supabase_key = os.getenv("SUPABASE_TOKEN")
 
@@ -399,9 +394,29 @@ async def execute_insight_workflow(
             "Supabase environment variables are not configured"
         )
 
+    period_mapping = {
+        "1_day": "1d",
+        "2_days": "2d",
+        "1_week": "7d",
+        "1_month": "30d",
+    }
+
+    time_range = period_mapping.get(
+        period,
+        "1 week",
+    )
+
+    url = (
+        f"{SUPERVITY_BASE_URL}"
+        "/api/v1/workflow-runs/execute"
+    )
+
     data = {
         "workflowId": SUPERVITY_INSIGHTS_WORKFLOW_ID,
-        "inputs[period]": period,
+
+        # Must match the Supervity input name
+        "inputs[time_range]": time_range,
+
         "envs[SUPABASE_URL]": supabase_url,
         "envs[SUPABASE_KEY]": supabase_key,
     }
@@ -409,7 +424,6 @@ async def execute_insight_workflow(
     async with httpx.AsyncClient(
         timeout=180.0
     ) as client:
-
         response = await client.post(
             url,
             headers=_headers(),

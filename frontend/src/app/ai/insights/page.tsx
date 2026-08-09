@@ -124,20 +124,35 @@ type GeneratedInsight = {
   summary: string
   evidence: string
   recommendation: string
+
+  // optional metrics because different insights have different fields
+  [key: string]: string | number | null | undefined
 }
 
-type Period =
-  | '1_day'
-  | '2_days'
-  | '1_week'
-  | '1_month'
+type InsightResponse = {
+  success: boolean
+  period: string
+  count: number
+  generated_at?: string
+  records_analyzed?: number
+  insights: GeneratedInsight[]
+}
+
+type Period = string
+
 
 export default function AIInsightsPage() {
   const [period, setPeriod] =
-    useState<Period>('1_week')
+    useState<Period>('7d')
 
   const [insights, setInsights] =
     useState<GeneratedInsight[]>([])
+
+  const [recordsAnalyzed, setRecordsAnalyzed] =
+    useState<number | null>(null)
+
+  const [generatedAt, setGeneratedAt] =
+    useState<string | null>(null)
 
   const [loading, setLoading] =
     useState(false)
@@ -172,7 +187,18 @@ export default function AIInsightsPage() {
         )
       }
 
-      setInsights(data.insights ?? [])
+      const result: InsightResponse =
+        data.insight ?? data
+
+      const insightArray = result.insights ?? []
+
+      setInsights(insightArray)
+      setRecordsAnalyzed(
+        result.records_analyzed ?? null
+      )
+      setGeneratedAt(
+        result.generated_at ?? null
+      )
 
     } catch (error) {
       setError(
@@ -189,193 +215,177 @@ export default function AIInsightsPage() {
     severity: string
   ) => {
     switch (severity?.toUpperCase()) {
+      case 'CRITICAL':
       case 'HIGH':
         return 'bg-red-100 text-red-700'
+
+      case 'WARNING':
       case 'MEDIUM':
         return 'bg-amber-100 text-amber-700'
+
       case 'LOW':
+      case 'INFO':
         return 'bg-green-100 text-green-700'
+
       default:
         return 'bg-gray-100 text-gray-700'
     }
   }
 
   return (
-    <main className='p-8'>
-      <div>
-        <h1 className='text-3xl font-semibold'>
-          AI Insights
-        </h1>
+  <main className='p-8'>
+    <div>
+      <h1 className='text-3xl font-semibold'>
+        AI Insights
+      </h1>
 
-        <p className='mt-2 text-muted-foreground'>
-          Generate operational insights from recent AP activity.
-        </p>
-      </div>
+      <p className='mt-2 text-muted-foreground'>
+        Generate operational insights from recent AP activity.
+      </p>
+    </div>
 
-      <div className='mt-8 rounded-xl border bg-white p-6 shadow-sm'>
-        <div className='flex flex-wrap items-end gap-4'>
-          <div>
-            <label className='mb-2 block text-sm font-medium'>
-              Insight Period
-            </label>
+    <div className='mt-8 rounded-xl border bg-white p-6 shadow-sm'>
+      <div className='flex flex-wrap items-end gap-4'>
 
-            <select
-              value={period}
-              onChange={(event) =>
-                setPeriod(
-                  event.target.value as Period
-                )
-              }
-              className='rounded-lg border px-4 py-2.5 text-sm'
-            >
-              <option value='1_day'>
-                Last 1 Day
-              </option>
+        <div className='flex-1 min-w-[220px]'>
+          <label className='mb-2 block text-sm font-medium'>
+            Analysis Period
+          </label>
 
-              <option value='2_days'>
-                Last 2 Days
-              </option>
+          <input
+            type='text'
+            value={period}
+            onChange={(e) => setPeriod(e.target.value)}
+            placeholder='e.g. 7d, 12h, 30m'
+            className='w-full rounded-lg border px-3 py-2'
+          />
 
-              <option value='1_week'>
-                Last 1 Week
-              </option>
-
-              <option value='1_month'>
-                Last 1 Month
-              </option>
-            </select>
-          </div>
-
-          <button
-            type='button'
-            onClick={generateInsight}
-            disabled={loading}
-            className='rounded-lg bg-indigo-950 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50'
-          >
-            {loading
-              ? 'Generating Insight...'
-              : 'Generate Insight'}
-          </button>
-        </div>
-
-        <p className='mt-3 text-xs text-muted-foreground'>
-          Default period: Last 1 Week
-        </p>
-      </div>
-
-      {error && (
-        <div className='mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700'>
-          {error}
-        </div>
-      )}
-
-      {insights.length > 0 && (
-        <div className='mt-8'>
-          <div className='mb-5 flex items-center justify-between'>
-            <div>
-              <h2 className='text-xl font-semibold'>
-                Generated Insights
-              </h2>
-
-              <p className='mt-1 text-sm text-muted-foreground'>
-                {insights.length}{' '}
-                {insights.length === 1
-                  ? 'insight'
-                  : 'insights'}{' '}
-                identified for the selected period.
-              </p>
-            </div>
-          </div>
-
-          <div className='space-y-6'>
-            {insights.map((insight, index) => (
-              <div
-                key={`${insight.title}-${index}`}
-                className='rounded-2xl border bg-white p-7 shadow-sm'
-              >
-                <div className='flex flex-wrap items-start justify-between gap-4'>
-                  <div className='max-w-4xl'>
-                    <div className='flex flex-wrap items-center gap-3'>
-                      <span className='text-sm font-medium text-muted-foreground'>
-                        Insight {index + 1}
-                      </span>
-
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-semibold ${severityClass(
-                          insight.severity
-                        )}`}
-                      >
-                        {insight.severity}
-                      </span>
-                    </div>
-
-                    <h3 className='mt-3 text-2xl font-semibold'>
-                      {insight.title}
-                    </h3>
-
-                    <p className='mt-2 text-sm font-semibold text-indigo-700'>
-                      {insight.category}
-                    </p>
-                  </div>
-
-                  <div className='rounded-xl bg-indigo-50 px-5 py-3 text-center'>
-                    <p className='text-xs text-muted-foreground'>
-                      Confidence
-                    </p>
-
-                    <p className='mt-1 text-2xl font-semibold text-indigo-950'>
-                      {insight.confidence}%
-                    </p>
-                  </div>
-                </div>
-
-                <div className='mt-7'>
-                  <h4 className='text-sm font-semibold uppercase tracking-wide text-muted-foreground'>
-                    Insight
-                  </h4>
-
-                  <p className='mt-2 text-base leading-7'>
-                    {insight.summary}
-                  </p>
-                </div>
-
-                <div className='mt-6 rounded-xl bg-gray-50 p-5'>
-                  <h4 className='text-sm font-semibold'>
-                    Evidence
-                  </h4>
-
-                  <p className='mt-2 text-sm leading-6 text-muted-foreground'>
-                    {insight.evidence}
-                  </p>
-                </div>
-
-                <div className='mt-6 rounded-xl border border-indigo-100 bg-indigo-50/50 p-5'>
-                  <h4 className='text-sm font-semibold text-indigo-950'>
-                    Recommended Action
-                  </h4>
-
-                  <p className='mt-2 text-sm leading-6'>
-                    {insight.recommendation}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {insights.length === 0 && !loading && !error && (
-        <div className='mt-8 rounded-xl border border-dashed bg-white p-10 text-center'>
-          <h2 className='text-lg font-semibold'>
-            Ready to analyze AP operations
-          </h2>
-
-          <p className='mt-2 text-sm text-muted-foreground'>
-            Choose a period and generate an AI insight.
+          <p className='mt-2 text-xs text-muted-foreground'>
+            Enter a number followed by d, h or m.
+            Example: 7d, 12h, 30m.
           </p>
         </div>
-      )}
-    </main>
-  )
+
+        <Button
+          onClick={generateInsight}
+          disabled={loading || !period}
+        >
+          {loading ? 'Generating...' : 'Generate Insights'}
+        </Button>
+
+      </div>
+    </div>
+
+    {error && (
+      <div className='mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700'>
+        {error}
+      </div>
+    )}
+
+    {insights.length > 0 && (
+      <div className='mt-8 rounded-xl border bg-white p-5 shadow-sm'>
+        <div className='flex flex-wrap items-center gap-6'>
+          <div>
+            <p className='text-xs text-muted-foreground'>
+              Records Analyzed
+            </p>
+            <p className='mt-1 text-2xl font-semibold'>
+              {recordsAnalyzed ?? '—'}
+            </p>
+          </div>
+
+          <div>
+            <p className='text-xs text-muted-foreground'>
+              Insights Generated
+            </p>
+            <p className='mt-1 text-2xl font-semibold'>
+              {insights.length}
+            </p>
+          </div>
+
+          {generatedAt && (
+            <div>
+              <p className='text-xs text-muted-foreground'>
+                Generated At
+              </p>
+              <p className='mt-1 text-sm font-medium'>
+                {new Date(generatedAt).toLocaleString()}
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+    )}
+
+    {insights.length > 0 && (
+      <div className='mt-8 space-y-4'>
+        {insights.map((insight, index) => (
+          <div
+            key={index}
+            className='rounded-xl border bg-white p-6 shadow-sm'
+          >
+            <div className='flex items-start justify-between gap-4'>
+              <div>
+                <p className='text-xs font-medium uppercase tracking-wide text-muted-foreground'>
+                  {insight.category || 'AI Insight'}
+                </p>
+
+                <h2 className='mt-1 text-lg font-semibold'>
+                  {insight.title}
+                </h2>
+              </div>
+
+              {insight.severity && (
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-medium ${severityClass(
+                    insight.severity
+                  )}`}
+                >
+                  {insight.severity}
+                </span>
+              )}
+            </div>
+
+            {insight.summary && (
+              <p className='mt-4 text-sm text-muted-foreground'>
+                {insight.summary}
+              </p>
+            )}
+
+            {insight.evidence && (
+              <div className='mt-4'>
+                <p className='text-sm font-medium'>
+                  Evidence
+                </p>
+
+                <p className='mt-1 text-sm text-muted-foreground'>
+                  {insight.evidence}
+                </p>
+              </div>
+            )}
+
+            {insight.recommendation && (
+              <div className='mt-4 rounded-lg bg-muted/50 p-4'>
+                <p className='text-sm font-medium'>
+                  Recommendation
+                </p>
+
+                <p className='mt-1 text-sm text-muted-foreground'>
+                  {insight.recommendation}
+                </p>
+              </div>
+            )}
+
+            {insight.confidence !== undefined && (
+              <p className='mt-4 text-xs text-muted-foreground'>
+                Confidence: {Math.round(insight.confidence)}%
+              </p>
+            )}
+          </div>
+        ))}
+      </div>
+    )}
+  </main>
+)
 }
 
